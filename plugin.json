@@ -11,7 +11,7 @@
             "interface": {
                 "displayName": "VSCO",
                 "shortDescription": "Connect your VSCO account",
-                "longDescription": "Connect your VSCO account to see a daily dashboard of tasks, bookings, invoices, and unread client email; check open leads and invoices; and look up jobs, contacts, and calendar events. When you ask, it can also make supported changes, such as adding a contact. What you can see and change follows your VSCO account permissions. Requires a VSCO account with VSCO One.",
+                "longDescription": "Connect your VSCO account to see a daily dashboard of tasks, bookings, invoices, and unread client email; check open leads and invoices; and look up jobs, contacts, and calendar events. It can also turn a completed job into a shareable client journey report. When you ask, it can also make supported changes, such as adding a contact. What you can see and change follows your VSCO account permissions. Requires a VSCO account with VSCO One.",
                 "developerName": "Visual Supply Company",
                 "category": "Productivity",
                 "capabilities": ["Read", "Write"],
@@ -25,7 +25,7 @@
                 "logo": "./icon.png"
             },
             "publication": {
-                "release_notes": "Clarified what the plugin can read, change, and delete, and how it uses your data."
+                "release_notes": "Added a client journey report that maps a completed job into a shareable visual, and clarified what the plugin can read, change, and delete, and how it uses your data."
             }
         }
     }
