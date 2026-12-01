@@ -21,20 +21,21 @@ The plugin works with data in your VSCO account, including personal information 
 - [VSCO Help Center](https://support.vsco.co/en/)
 - [Connecting VSCO Workspace to Claude](https://help.workspace.vsco.co/en/articles/18322338-connecting-vsco-workspace-to-claude)
 
-## Layout
-
-This repository is a single plugin with the plugin at the repository root.
-
-| Path | Purpose |
-| --- | --- |
-| `.claude-plugin/plugin.json` | Claude plugin manifest |
-| `.mcp.json` | Claude MCP server configuration |
-| `plugin.json` | Agent Plugins manifest |
-| `mcp.json` | Agent Plugins MCP server configuration |
-| `skills/<name>/SKILL.md` | Skills, shared by both manifests. Split by workflow (for example leads, invoices, payments), not by tool. |
-
-The `version` in `plugin.json` and `.claude-plugin/plugin.json` must match.
-
 ## License
 
 VSCO Agent Plugin Limited Use License, see [LICENSE](LICENSE).
+
+## Layout
+
+The repository root is the Agent Plugins package. The Claude plugin lives in `claude/` because the Claude directory refuses plugins that ship `mcp.json`, which Agent Plugins requires at its root. Submit `claude/` to the Claude directory.
+
+| Path | Purpose |
+| --- | --- |
+| `plugin.json` | Agent Plugins manifest |
+| `mcp.json` | Agent Plugins MCP server configuration |
+| `skills/<name>/SKILL.md` | Skills. Split by workflow (for example leads, invoices, payments), not by tool. |
+| `claude/.claude-plugin/plugin.json` | Claude plugin manifest |
+| `claude/.mcp.json` | Claude MCP server configuration |
+| `claude/skills/`, `claude/icon.png`, `claude/LICENSE`, `claude/README.md` | Copies for the Claude plugin. Edit the root files, then run `.github/sync-claude.sh`. |
+
+The `version` in `plugin.json` and `claude/.claude-plugin/plugin.json` must match. CI fails if the copies drift or the versions differ.
