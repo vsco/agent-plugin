@@ -1,8 +1,8 @@
 {
     "name": "vsco",
     "displayName": "VSCO",
-    "version": "0.5.2",
-    "description": "Connect Claude to VSCO with your authorized VSCO account. Available tools depend on your permissions. Requires a VSCO One subscription.",
+    "version": "0.5.3",
+    "description": "Connect Claude to your VSCO account to view and manage jobs, leads, contacts, calendar events, and invoices. When you ask, it can create and update records, and delete them after you confirm. Access is limited to your VSCO account's permissions. Requires a VSCO One subscription.",
     "author": { "name": "Visual Supply Company", "url": "https://vsco.co" },
     "homepage": "https://vsco.co",
     "repository": "https://github.com/vsco/agent-plugin",

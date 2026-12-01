@@ -1,7 +1,7 @@
 {
     "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
     "name": "vsco",
-    "version": "0.5.2",
+    "version": "0.5.3",
     "description": "Connect your existing VSCO account. Requires a VSCO account with VSCO One.",
     "author": { "name": "Visual Supply Company" },
     "homepage": "https://www.vsco.co/",
@@ -25,7 +25,7 @@
                 "logo": "./icon.png"
             },
             "publication": {
-                "release_notes": "Added a support link and tightened the listing description."
+                "release_notes": "Clarified what the plugin can read, change, and delete, and how it uses your data."
             }
         }
     }
