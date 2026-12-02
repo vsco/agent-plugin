@@ -14,7 +14,8 @@ if [[ "$root_version" != "$claude_version" ]]; then
     exit 1
 fi
 
-drift=$(git diff --name-only -- claude; git ls-files --others --exclude-standard -- claude)
+generated=(claude/skills claude/icon.png claude/LICENSE claude/README.md)
+drift=$(git diff --name-only -- "${generated[@]}"; git ls-files --others --exclude-standard -- "${generated[@]}")
 if [[ "${1:-}" == "--check" && -n "$drift" ]]; then
     echo "$drift" >&2
     echo "claude/ is out of sync with the root. Run .github/sync-claude.sh and commit the result." >&2
