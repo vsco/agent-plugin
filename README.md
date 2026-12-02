@@ -34,6 +34,7 @@ ChatGPT takes the root package as a zip uploaded in the OpenAI developer portal.
 | Path | Purpose |
 | --- | --- |
 | `plugin.json` | Agent Plugins manifest |
+| `.agents/plugins/marketplace.json` | Marketplace catalog for ChatGPT workspace imports and Codex, pointing at the repository root |
 | `.github/build-chatgpt.sh` | Builds the ChatGPT zip from committed root files: `plugin.json`, `mcp.json`, `icon.png`, `LICENSE`, and `skills/` |
 | `mcp.json` | Agent Plugins MCP server configuration |
 | `skills/<name>/SKILL.md` | Skills. Split by workflow (for example leads, invoices, payments), not by tool. |

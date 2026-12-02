@@ -1,0 +1,12 @@
+{
+    "name": "vsco",
+    "interface": { "displayName": "VSCO" },
+    "plugins": [
+        {
+            "name": "vsco",
+            "source": { "source": "local", "path": "./" },
+            "policy": { "installation": "AVAILABLE", "authentication": "ON_INSTALL" },
+            "category": "Productivity"
+        }
+    ]
+}
