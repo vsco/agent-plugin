@@ -36,6 +36,7 @@ The repository root is the Agent Plugins package. The Claude plugin lives in `cl
 | `skills/<name>/SKILL.md` | Skills. Split by workflow (for example leads, invoices, payments), not by tool. |
 | `claude/.claude-plugin/plugin.json` | Claude plugin manifest |
 | `claude/.mcp.json` | Claude MCP server configuration |
-| `claude/skills/`, `claude/icon.png`, `claude/LICENSE`, `claude/README.md` | Copies for the Claude plugin. Edit the root files, then run `.github/sync-claude.sh`. |
+| `claude/README.md` | Claude-only README. Keep it in step with this README by hand. |
+| `claude/skills/`, `claude/.claude-plugin/icon.png`, `claude/LICENSE` | Copies for the Claude plugin. Edit the root files, then run `.github/sync-claude.sh`. |
 
 The `version` in `plugin.json` and `claude/.claude-plugin/plugin.json` must match. CI fails if the copies drift or the versions differ.

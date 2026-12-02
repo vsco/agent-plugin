@@ -9,7 +9,7 @@
     "supportUrl": "https://support.vsco.co/en/",
     "documentationUrl": "https://help.workspace.vsco.co/en/articles/18322338-connecting-vsco-workspace-to-claude",
     "keywords": ["photo", "photographer", "photography", "crm", "vsco", "invoice", "leads", "workflow", "payments"],
-    "icon": "./icon.png",
+    "icon": "./.claude-plugin/icon.png",
     "privacyPolicyUrl": "https://www.vsco.co/about/privacy-policy",
     "termsOfServiceUrl": "https://www.vsco.co/about/terms-of-use"
 }

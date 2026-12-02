@@ -4,8 +4,8 @@ cd "$(dirname "$0")/.."
 
 rm -rf claude/skills
 cp -R skills claude/skills
-cp icon.png LICENSE claude/
-perl -0pe 's/\n+## Layout\n.*/\n/s' README.md > claude/README.md
+cp icon.png claude/.claude-plugin/
+cp LICENSE claude/
 
 root_version=$(jq -r .version plugin.json)
 claude_version=$(jq -r .version claude/.claude-plugin/plugin.json)
@@ -14,7 +14,7 @@ if [[ "$root_version" != "$claude_version" ]]; then
     exit 1
 fi
 
-generated=(claude/skills claude/icon.png claude/LICENSE claude/README.md)
+generated=(claude/skills claude/.claude-plugin/icon.png claude/LICENSE)
 drift=$(git diff --name-only -- "${generated[@]}"; git ls-files --others --exclude-standard -- "${generated[@]}")
 if [[ "${1:-}" == "--check" && -n "$drift" ]]; then
     echo "$drift" >&2
