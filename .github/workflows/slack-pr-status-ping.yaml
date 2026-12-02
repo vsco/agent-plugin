@@ -1,0 +1,169 @@
+name: Slack PR status ping
+
+# Fires when the PR determination automation submits a review on a
+# vsco/mcp pull request. Cursor Automations drop cursor[bot] /
+# github-actions[bot] comments and reviews before trigger settings run, so
+# the Slack-status automation never sees the determination review on its
+# own. This observer POSTs the Slack PR status webhook with the repo, PR
+# number, the SHA the determination evaluated (from the JSON fence, not the
+# review's commit_id), and the merge call.
+#
+# Must live on the default branch (preprod).
+#
+# pull_request_review_thread is a webhook event, not an Actions trigger.
+# Listing it under `on:` invalidates the whole file and no run dispatches.
+#
+# Secrets (repo), token only (crsr_… — not the Authorization header line).
+# Same URL and token as vsco/workspace:
+#   CURSOR_SLACK_PR_STATUS_WEBHOOK_URL / CURSOR_SLACK_PR_STATUS_WEBHOOK_KEY
+
+on:
+  pull_request_review:
+    types:
+      - submitted
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  ping:
+    name: Ping Slack PR status
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Ping Cursor automation
+        uses: actions/github-script@v9
+        env:
+          CURSOR_SLACK_PR_STATUS_WEBHOOK_URL: ${{ secrets.CURSOR_SLACK_PR_STATUS_WEBHOOK_URL }}
+          CURSOR_SLACK_PR_STATUS_WEBHOOK_KEY: ${{ secrets.CURSOR_SLACK_PR_STATUS_WEBHOOK_KEY }}
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const pr = context.payload.pull_request;
+            const pullNumber = pr && pr.number;
+            if (!pullNumber) {
+              core.info('No pull_request on payload; skipping');
+              return;
+            }
+
+            const headRepo = pr.head && pr.head.repo && pr.head.repo.full_name;
+            if (headRepo && headRepo !== `${owner}/${repo}`) {
+              core.info(`Skipping fork PR from ${headRepo}`);
+              return;
+            }
+            if (pr.draft) {
+              core.info(`Skipping draft PR #${pullNumber}`);
+              return;
+            }
+            if (pr.state !== 'open') {
+              core.info(`Skipping ${pr.state} PR #${pullNumber}`);
+              return;
+            }
+
+            const determinationMarker = '<!-- workspace-pr-determination -->';
+
+            // Returns null when the fence is missing or unparseable; the
+            // observer then falls back to the review's commit_id so a
+            // malformed fence does not silence the Slack wake.
+            function parseDeterminationFence(body) {
+              if (typeof body !== 'string' || !body.includes(determinationMarker)) {
+                return null;
+              }
+              const match = body.match(/```json\s*\n([\s\S]*?)\n```/);
+              if (!match) {
+                return null;
+              }
+              try {
+                const parsed = JSON.parse(match[1]);
+                return {
+                  headSha: typeof parsed.headSha === 'string' ? parsed.headSha : null,
+                  call: typeof parsed.call === 'string' ? parsed.call : null,
+                };
+              } catch (error) {
+                core.warning(`determination fence JSON parse failed: ${String(error).slice(0, 200)}`);
+                return null;
+              }
+            }
+
+            const review = context.payload.review;
+            if (!review) {
+              core.info('pull_request_review payload missing review; skipping');
+              return;
+            }
+            const body = typeof review.body === 'string' ? review.body : '';
+            if (!body.includes(determinationMarker)) {
+              return;
+            }
+            // Determination only ever submits approved or commented.
+            const state = String(review.state || '').toLowerCase();
+            if (state !== 'approved' && state !== 'commented') {
+              core.info(`Skipping determination review in state ${state} on #${pullNumber}`);
+              return;
+            }
+
+            const fence = parseDeterminationFence(body);
+            const evaluatedSha = (fence && fence.headSha) || review.commit_id || pr.head.sha;
+            const call = fence && fence.call ? fence.call : 'unknown';
+            const reviewUrl = review.html_url || '';
+            const staleHead = Boolean(evaluatedSha && pr.head.sha && evaluatedSha !== pr.head.sha);
+
+            function webhookToken(raw) {
+              let token = String(raw || '').replace(/[\r\n]/g, '').trim();
+              token = token.replace(/^authorization:\s*/i, '').trim();
+              token = token.replace(/^bearer\s+/i, '').trim();
+              return token;
+            }
+
+            const url = String(process.env.CURSOR_SLACK_PR_STATUS_WEBHOOK_URL || '')
+              .replace(/[\r\n]/g, '')
+              .trim();
+            const key = webhookToken(process.env.CURSOR_SLACK_PR_STATUS_WEBHOOK_KEY);
+            if (!url || !key) {
+              core.warning(
+                'CURSOR_SLACK_PR_STATUS_WEBHOOK_URL or CURSOR_SLACK_PR_STATUS_WEBHOOK_KEY unset; skipped Slack PR status webhook',
+              );
+              return;
+            }
+
+            const contextLines = [
+              `${owner}/${repo} pull request #${pullNumber}`,
+              `https://github.com/${owner}/${repo}/pull/${pullNumber}`,
+              'event: determination_review',
+              `headSha: ${evaluatedSha}`,
+              `call: ${call}`,
+            ];
+            if (staleHead) {
+              contextLines.push(`staleHead: true (current HEAD is ${pr.head.sha})`);
+            }
+            if (reviewUrl) {
+              contextLines.push(`review: ${reviewUrl}`);
+            }
+            contextLines.push(
+              `Use gh against ${owner}/${repo} PR #${pullNumber}. The local checkout may be another repo or branch; do not treat it as this PR's branch.`,
+            );
+
+            let response;
+            let text = '';
+            try {
+              response = await fetch(url, {
+                method: 'POST',
+                headers: {
+                  Authorization: `Bearer ${key}`,
+                  'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({ context: contextLines.join('\n') }),
+              });
+              text = await response.text();
+            } catch (error) {
+              const message = error && error.message ? error.message : String(error);
+              core.setFailed(`Slack PR status webhook fetch failed: ${message.slice(0, 500)}`);
+              return;
+            }
+            if (!response.ok) {
+              core.setFailed(`Slack PR status webhook HTTP ${response.status}: ${text.slice(0, 500)}`);
+              return;
+            }
+            core.info(
+              `Slack PR status webhook HTTP ${response.status} (determination_review on #${pullNumber} @ ${evaluatedSha}${staleHead ? ', stale' : ''})`,
+            );
