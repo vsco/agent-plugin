@@ -1,6 +1,6 @@
 # VSCO plugin
 
-Connects Claude, ChatGPT, and other agent-plugin compatible clients to your VSCO account (initially VSCO Workspace). Requires a VSCO One subscription. You sign in with your VSCO account the first time the client connects.
+Connects Claude to your VSCO account (initially VSCO Workspace). Requires a VSCO One subscription. You sign in with your VSCO account the first time Claude connects.
 
 ## What it can do
 
@@ -8,13 +8,11 @@ Connects Claude, ChatGPT, and other agent-plugin compatible clients to your VSCO
 - **Create and update:** when you ask, add or change records, such as adding a contact or moving a lead to a new stage.
 - **Delete:** when you ask, permanently delete records. You are asked to confirm first, and nothing is deleted if you decline.
 
-What it can see and change is limited to what your VSCO account has permission to access. Depending on its settings, your client may also ask for approval before any change is made.
-
-The interactive dashboard appears in clients that support it, such as Claude and ChatGPT. Other clients show the same summary as text.
+What it can see and change is limited to what your VSCO account has permission to access. Depending on your settings, Claude may also ask for approval before any change is made.
 
 ## Your data
 
-The plugin works with data in your VSCO account, including personal information about your clients such as names, contact details, email, and payment records. That data is shared with the client you connect so it can answer your requests. See the [VSCO Privacy Policy](https://www.vsco.co/about/privacy-policy) and [Terms of Use](https://www.vsco.co/about/terms-of-use).
+The plugin works with data in your VSCO account, including personal information about your clients such as names, contact details, email, and payment records. That data is shared with Claude so it can answer your requests. See the [VSCO Privacy Policy](https://www.vsco.co/about/privacy-policy) and [Terms of Use](https://www.vsco.co/about/terms-of-use).
 
 ## Support
 
