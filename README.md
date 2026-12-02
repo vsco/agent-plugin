@@ -29,9 +29,13 @@ VSCO Agent Plugin Limited Use License, see [LICENSE](LICENSE).
 
 The repository root is the Agent Plugins package. The Claude plugin lives in `claude/` because the Claude directory refuses plugins that ship `mcp.json`, which Agent Plugins requires at its root. Submit `claude/` to the Claude directory.
 
+ChatGPT takes the root package as a zip uploaded in the OpenAI developer portal. Run `.github/build-chatgpt.sh` to write it to `dist/`, or download the `vsco-chatgpt` artifact from the latest ChatGPT plugin zip run on `main`. Its listing text, review test cases, and release notes live under `extensions.com.openai` in `plugin.json`.
+
 | Path | Purpose |
 | --- | --- |
 | `plugin.json` | Agent Plugins manifest |
+| `.agents/plugins/marketplace.json` | Marketplace catalog for ChatGPT workspace imports and Codex, pointing at the repository root |
+| `.github/build-chatgpt.sh` | Builds the ChatGPT zip from committed root files: `plugin.json`, `mcp.json`, `icon.png`, `LICENSE`, and `skills/` |
 | `mcp.json` | Agent Plugins MCP server configuration |
 | `skills/<name>/SKILL.md` | Skills. Split by workflow (for example leads, invoices, payments), not by tool. |
 | `claude/.claude-plugin/plugin.json` | Claude plugin manifest |

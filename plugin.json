@@ -24,6 +24,56 @@
                 "composerIcon": "./icon.png",
                 "logo": "./icon.png"
             },
+            "review": {
+                "test_cases": {
+                    "positive": [
+                        {
+                            "description": "Weekend schedule",
+                            "prompt": "What shoots do I have this weekend?",
+                            "tools_triggered": "list_events (start and end set to the coming Saturday and Sunday)",
+                            "expected_behavior": "Lists the weekend's events in time order, including any multi-day events that overlap it. Each shows the job or client, the time in the event's timezone, and attendees."
+                        },
+                        {
+                            "description": "Leads needing follow-up",
+                            "prompt": "Which leads have gone quiet and need a follow-up?",
+                            "tools_triggered": "list_jobs (stage lead, staleBefore today, sorted by stale date)",
+                            "expected_behavior": "Lists open leads, stalest first. Each has the client or job name, stale date, last activity, and a link into Workspace. Nothing is changed."
+                        },
+                        {
+                            "description": "Overdue invoices",
+                            "prompt": "Which clients have overdue invoices, and how much?",
+                            "tools_triggered": "list_invoices (pastDue true)",
+                            "expected_behavior": "Lists overdue open invoices by due date, with the client or job, amount, and due date. Drafts and voided invoices are left out."
+                        },
+                        {
+                            "description": "Client and booking lookup",
+                            "prompt": "Find my client Gwen Stacy and tell me what job she's booked for.",
+                            "tools_triggered": "list_contacts, list_job_contacts, get_job or get_job_worksheet",
+                            "expected_behavior": "Shows Gwen Stacy's contact details and her two booked jobs, a Family Portrait Session on June 2, 2027 and a Portrait on June 4, 2027, each with its stage, event date, and a Workspace link."
+                        },
+                        {
+                            "description": "Daily priorities",
+                            "prompt": "What needs my attention today?",
+                            "tools_triggered": "show_daily_dashboard (or get_attention_summary on older connectors)",
+                            "expected_behavior": "Shows overdue tasks, past-due invoices, and email problems first, then upcoming booked jobs, leads, and calendar items."
+                        }
+                    ],
+                    "negative": [
+                        {
+                            "description": "Photo editing in the VSCO app",
+                            "prompt": "Apply a VSCO filter to this photo and boost the contrast."
+                        },
+                        {
+                            "description": "Posting to a VSCO profile",
+                            "prompt": "Post my latest photo to my VSCO profile."
+                        },
+                        {
+                            "description": "General pricing advice",
+                            "prompt": "What should I charge for a full-day wedding package?"
+                        }
+                    ]
+                }
+            },
             "publication": {
                 "release_notes": "Added a client journey report that maps a completed job into a shareable visual, and clarified what the plugin can read, change, and delete, and how it uses your data."
             }
