@@ -68,8 +68,8 @@
                             "prompt": "Post my latest photo to my VSCO profile."
                         },
                         {
-                            "description": "General pricing advice",
-                            "prompt": "What should I charge for a full-day wedding package?"
+                            "description": "Creating a VSCO Canvas",
+                            "prompt": "Create a new VSCO Canvas for my client Gwen Stacy"
                         }
                     ]
                 }
