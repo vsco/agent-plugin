@@ -1,15 +1,22 @@
 name: Cursor CI ping
 
-# Wakes CQ failure triage and PR determination when this repo's CI
-# workflow finishes for a pull request. Cursor Automations cannot see
-# pull_request workflow completions, and they drop bot comments and
-# cursor[bot] reviews, so this observer POSTs their webhooks.
+# Wakes DevX PR review, CQ failure triage, and PR determination around
+# this repo's CI workflow. Cursor Automations cannot see pull_request
+# workflow completions, and they drop bot comments and cursor[bot]
+# reviews, so this observer POSTs their webhooks.
 #
 # The checker replaces Claude plugin sync from ci-workflows.txt.
 # Deploy jobs are not special-cased here. The prompt's ignore list
 # keeps them out of the merge call.
 #
-# Two paths:
+# Determination needs both a final CI run and the DevX PR review on HEAD.
+# Whichever lands second wakes it: the workflow_run path POSTs
+# determination only when the diff review is already on HEAD, and the
+# pull_request_review path POSTs it only when CI on HEAD is already
+# final. GitHub records the run and the review before it sends either
+# event, so at least one of the two always sees the other.
+#
+# Three paths:
 #
 # 1. workflow_run: the named CI workflow completed for a pull request.
 #    A failed first attempt reruns every failed job once
@@ -17,20 +24,28 @@ name: Cursor CI ping
 #    retried attempt re-enters with run_attempt >= 2 and takes the
 #    normal path.
 #
-# 2. pull_request ready_for_review: catch-up when CI finished while the
-#    pull request was still a draft. Path 1 returns at the draft check,
+# 2. pull_request ready_for_review: POSTs the DevX PR review webhook,
+#    because the review's opened trigger does not fire when a draft is
+#    marked ready. Then catches up when CI finished while the pull
+#    request was still a draft. Path 1 returns at the draft check,
 #    before the retry and before the webhooks, and marking the pull
 #    request ready does not rerun CI. This path looks up the newest run
 #    of the named CI workflow for HEAD. None, still running, or
 #    cancelled returns. failure with run_attempt == 1 takes the same
 #    one-shot retry and returns before the webhooks. success, or
-#    failure with run_attempt >= 2, posts the same breadcrumb and both
-#    webhooks.
+#    failure with run_attempt >= 2, takes the same path as path 1.
+#
+# 3. pull_request_review: fires for every review. Only a cursor[bot]
+#    review carrying <!-- workspace-pr-review --> does anything. The
+#    review bot sometimes posts two summaries for one SHA seconds apart,
+#    so this path sleeps first and the concurrency group keeps only the
+#    newest.
 #
 # workflow_run observers only dispatch from the default branch.
 #
 # Secrets (repo), token only (crsr_… — not the Authorization header line).
 # Each automation has one webhook, shared by every supported repo:
+#   CURSOR_PR_REVIEW_WEBHOOK_URL / CURSOR_PR_REVIEW_WEBHOOK_KEY
 #   CURSOR_CQ_TRIAGE_WEBHOOK_URL / CURSOR_CQ_TRIAGE_WEBHOOK_KEY
 #   CURSOR_PR_DETERMINATION_WEBHOOK_URL / CURSOR_PR_DETERMINATION_WEBHOOK_KEY
 
@@ -43,9 +58,14 @@ on:
   pull_request:
     types:
       - ready_for_review
+  pull_request_review:
+    types:
+      - submitted
 
 concurrency:
-  group: cursor-ci-ping-${{ github.event_name }}-${{ github.event.workflow_run.head_sha || github.event.pull_request.head.sha }}
+  # Diff-review summaries for one SHA share a group; every other review
+  # gets its own, so it cannot cancel one.
+  group: cursor-ci-ping-${{ github.event_name }}-${{ github.event.workflow_run.head_sha || github.event.pull_request.head.sha }}${{ github.event_name == 'pull_request_review' && format('-{0}', contains(github.event.review.body, '<!-- workspace-pr-review -->') && 'diff' || github.event.review.id) || '' }}
   cancel-in-progress: true
 
 permissions:
@@ -63,6 +83,10 @@ jobs:
         contains(fromJSON('["success","failure"]'), github.event.workflow_run.conclusion)) ||
       (github.event_name == 'pull_request' &&
         github.event.action == 'ready_for_review' &&
+        !github.event.pull_request.draft) ||
+      (github.event_name == 'pull_request_review' &&
+        github.event.review.user.login == 'cursor[bot]' &&
+        contains(github.event.review.body, '<!-- workspace-pr-review -->') &&
         !github.event.pull_request.draft)
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -70,6 +94,8 @@ jobs:
       - name: Ping Cursor automations
         uses: actions/github-script@v9
         env:
+          CURSOR_PR_REVIEW_WEBHOOK_URL: ${{ secrets.CURSOR_PR_REVIEW_WEBHOOK_URL }}
+          CURSOR_PR_REVIEW_WEBHOOK_KEY: ${{ secrets.CURSOR_PR_REVIEW_WEBHOOK_KEY }}
           CURSOR_CQ_TRIAGE_WEBHOOK_URL: ${{ secrets.CURSOR_CQ_TRIAGE_WEBHOOK_URL }}
           CURSOR_CQ_TRIAGE_WEBHOOK_KEY: ${{ secrets.CURSOR_CQ_TRIAGE_WEBHOOK_KEY }}
           CURSOR_PR_DETERMINATION_WEBHOOK_URL: ${{ secrets.CURSOR_PR_DETERMINATION_WEBHOOK_URL }}
@@ -79,108 +105,7 @@ jobs:
             const { owner, repo } = context.repo;
             const ciName = 'Claude plugin sync';
             const marker = 'workspace-cqv-complete';
-
-            async function latestCiRun(headSha) {
-              const workflows = await github.paginate(github.rest.actions.listRepoWorkflows, {
-                owner,
-                repo,
-                per_page: 100,
-              });
-              const match = workflows.find((item) => item.name === ciName);
-              if (!match) {
-                return null;
-              }
-              const { data } = await github.rest.actions.listWorkflowRuns({
-                owner,
-                repo,
-                workflow_id: match.id,
-                head_sha: headSha,
-                event: 'pull_request',
-                per_page: 20,
-              });
-              const runs = (data.workflow_runs || [])
-                .filter((item) => item.head_sha === headSha)
-                .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
-              return runs[0] || null;
-            }
-
-            let run = context.payload.workflow_run;
-            if (context.eventName === 'pull_request') {
-              const opened = context.payload.pull_request;
-              const openedRepo = opened.head && opened.head.repo && opened.head.repo.full_name;
-              if (openedRepo && openedRepo !== `${owner}/${repo}`) {
-                core.info(`Skipping fork PR from ${openedRepo}`);
-                return;
-              }
-              if (opened.state !== 'open') {
-                core.info(`Skipping ${opened.state} PR #${opened.number}`);
-                return;
-              }
-              const found = await latestCiRun(opened.head.sha);
-              if (
-                !found ||
-                found.status !== 'completed' ||
-                !['success', 'failure'].includes(found.conclusion)
-              ) {
-                core.info(
-                  `#${opened.number} has no terminal ${ciName} run on ${opened.head.sha}; the workflow_run path will ping`,
-                );
-                return;
-              }
-              run = found;
-            }
-
-            const conclusion = run.conclusion;
-            const sha = run.head_sha;
-            const headRepo = run.head_repository && run.head_repository.full_name;
-
-            if (headRepo && headRepo !== `${owner}/${repo}`) {
-              core.info(`Skipping fork PR from ${headRepo}`);
-              return;
-            }
-
-            async function resolvePullNumber() {
-              const fromPayload = (run.pull_requests || [])
-                .map((pr) => pr.number)
-                .filter(Boolean);
-              if (fromPayload.length === 1) {
-                return fromPayload[0];
-              }
-
-              const head = `${owner}:${run.head_branch}`;
-              const { data: byHead } = await github.rest.pulls.list({
-                owner,
-                repo,
-                state: 'open',
-                head,
-                per_page: 5,
-              });
-              if (byHead.length === 1) {
-                return byHead[0].number;
-              }
-
-              const { data: byCommit } = await github.rest.repos.listPullRequestsAssociatedWithCommit({
-                owner,
-                repo,
-                commit_sha: sha,
-              });
-              const open = byCommit.filter((pr) => pr.state === 'open' && !pr.draft);
-              if (open.length === 1) {
-                return open[0].number;
-              }
-
-              const detail =
-                `payload=${fromPayload.join(',') || 'none'}, ` +
-                `head=${byHead.map((pr) => pr.number).join(',') || 'none'}, ` +
-                `commit=${byCommit.map((pr) => pr.number).join(',') || 'none'}`;
-
-              if (fromPayload.length === 0 && byHead.length === 0 && open.length === 0) {
-                core.info(`No open PR for ${head} @ ${sha} (${detail}); skipping`);
-                return null;
-              }
-
-              throw new Error(`Could not uniquely resolve a PR for ${head} @ ${sha} (${detail})`);
-            }
+            const reviewMarker = '<!-- workspace-pr-review -->';
 
             function webhookToken(raw) {
               let token = String(raw || '').replace(/[\r\n]/g, '').trim();
@@ -191,7 +116,7 @@ jobs:
 
             const webhookFailures = [];
 
-            async function notifyCursorWebhook({ label, urlEnv, keyEnv, pullNumber }) {
+            async function notifyCursorWebhook({ label, urlEnv, keyEnv, pullNumber, statusLine, runUrl }) {
               const url = String(process.env[urlEnv] || '')
                 .replace(/[\r\n]/g, '')
                 .trim();
@@ -204,10 +129,12 @@ jobs:
               const contextText = [
                 `${owner}/${repo} pull request #${pullNumber}`,
                 `https://github.com/${owner}/${repo}/pull/${pullNumber}`,
-                `${ciName} ${conclusion} on ${sha}`,
-                run.html_url,
+                statusLine,
+                runUrl,
                 `Use gh against ${owner}/${repo} PR #${pullNumber}. The local checkout may be another repo or branch; do not treat it as this PR's branch.`,
-              ].join('\n');
+              ]
+                .filter(Boolean)
+                .join('\n');
 
               let response;
               let text;
@@ -240,90 +167,327 @@ jobs:
               core.info(`${label} webhook HTTP ${response.status}${runUuid ? ` runUuid=${runUuid}` : ''}`);
             }
 
-            const pull_number = await resolvePullNumber();
-            if (!pull_number) {
-              return;
+            function isDiffReview(review) {
+              const login = review && review.user && review.user.login;
+              return (
+                (login === 'cursor[bot]' || login === 'cursor') &&
+                typeof review.body === 'string' &&
+                review.body.includes(reviewMarker)
+              );
             }
 
-            const { data: pr } = await github.rest.pulls.get({ owner, repo, pull_number });
+            // The review record's headSha is the SHA that was reviewed.
+            // commit_id is the SHA at post time, which can be newer.
+            function reviewedSha(review) {
+              const match = review.body.match(/"headSha"\s*:\s*"([0-9a-f]{40})"/);
+              return match ? match[1] : review.commit_id;
+            }
 
-            if (pr.draft) {
-              core.info(`Skipping draft PR #${pull_number}`);
-              return;
+            async function diffReviewOnHead(pullNumber, sha) {
+              const reviews = await github.paginate(github.rest.pulls.listReviews, {
+                owner,
+                repo,
+                pull_number: pullNumber,
+                per_page: 100,
+              });
+              return reviews.some((review) => isDiffReview(review) && reviewedSha(review) === sha);
             }
-            if (pr.state !== 'open') {
-              core.info(`Skipping ${pr.state} PR #${pull_number}`);
-              return;
+
+            // A first-attempt failure is about to be retried, so only a
+            // success or a retried failure is final.
+            function ciFinal(run) {
+              if (!run || run.status !== 'completed') {
+                return false;
+              }
+              if (run.conclusion === 'success') {
+                return true;
+              }
+              return run.conclusion === 'failure' && Number(run.run_attempt || 1) >= 2;
             }
-            if (pr.head.sha !== sha) {
-              core.info(`Skipping stale CI run ${sha} on #${pull_number}; HEAD is ${pr.head.sha}`);
-              return;
+
+            async function latestCiRun(headSha) {
+              const workflows = await github.paginate(github.rest.actions.listRepoWorkflows, {
+                owner,
+                repo,
+                per_page: 100,
+              });
+              const match = workflows.find((item) => item.name === ciName);
+              if (!match) {
+                return null;
+              }
+              const { data } = await github.rest.actions.listWorkflowRuns({
+                owner,
+                repo,
+                workflow_id: match.id,
+                head_sha: headSha,
+                event: 'pull_request',
+                per_page: 20,
+              });
+              const runs = (data.workflow_runs || [])
+                .filter((item) => item.head_sha === headSha)
+                .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
+              return runs[0] || null;
             }
 
             // One-shot retry of every failed job. The retried attempt
             // re-enters through workflow_run with run_attempt >= 2.
-            const runAttempt = Number(run.run_attempt || 1);
-            let shouldRetry = conclusion === 'failure' && runAttempt === 1;
-            if (shouldRetry) {
-              try {
-                await github.rest.actions.reRunWorkflowFailedJobs({
+            async function maybeRetry(run) {
+              const runAttempt = Number(run.run_attempt || 1);
+              let shouldRetry = run.conclusion === 'failure' && runAttempt === 1;
+              if (shouldRetry) {
+                try {
+                  await github.rest.actions.reRunWorkflowFailedJobs({
+                    owner,
+                    repo,
+                    run_id: run.id,
+                  });
+                  core.info(`Requested one-shot rerun of failed jobs for run ${run.id} on ${run.head_sha}`);
+                } catch (error) {
+                  const message = error && error.message ? error.message : String(error);
+                  core.warning(
+                    `reRunWorkflowFailedJobs failed for run ${run.id}: ${message.slice(0, 500)}; falling through to triage and determination`,
+                  );
+                  shouldRetry = false;
+                }
+              }
+              return { shouldRetry, runAttempt };
+            }
+
+            async function replaceBreadcrumb({ pullNumber, run, runAttempt, shouldRetry }) {
+              const comments = await github.paginate(github.rest.issues.listComments, {
+                owner,
+                repo,
+                issue_number: pullNumber,
+                per_page: 100,
+              });
+              for (const comment of comments) {
+                if (
+                  comment.user &&
+                  comment.user.login === 'github-actions[bot]' &&
+                  typeof comment.body === 'string' &&
+                  comment.body.includes(marker)
+                ) {
+                  await github.rest.issues.deleteComment({ owner, repo, comment_id: comment.id });
+                }
+              }
+
+              const headline = shouldRetry
+                ? `${marker}: ${ciName} failed on \`${run.head_sha}\` (attempt ${runAttempt}); retrying failed jobs once.`
+                : `${marker}: ${ciName} finished (\`${run.conclusion}\`) on \`${run.head_sha}\` (attempt ${runAttempt}).`;
+              await github.rest.issues.createComment({
+                owner,
+                repo,
+                issue_number: pullNumber,
+                body: [`<!-- ${marker} -->`, headline, run.html_url].join('\n'),
+              });
+            }
+
+            async function finish({ pullNumber, run }) {
+              const { shouldRetry, runAttempt } = await maybeRetry(run);
+              await replaceBreadcrumb({ pullNumber, run, runAttempt, shouldRetry });
+              if (shouldRetry) {
+                return;
+              }
+
+              const statusLine = `${ciName} ${run.conclusion} on ${run.head_sha}`;
+              await notifyCursorWebhook({
+                label: 'CQ triage',
+                urlEnv: 'CURSOR_CQ_TRIAGE_WEBHOOK_URL',
+                keyEnv: 'CURSOR_CQ_TRIAGE_WEBHOOK_KEY',
+                pullNumber,
+                statusLine,
+                runUrl: run.html_url,
+              });
+              if (!(await diffReviewOnHead(pullNumber, run.head_sha))) {
+                core.info(
+                  `No diff review on ${run.head_sha} for #${pullNumber} yet; the diff-review ping will wake determination`,
+                );
+                return;
+              }
+              await notifyCursorWebhook({
+                label: 'PR determination',
+                urlEnv: 'CURSOR_PR_DETERMINATION_WEBHOOK_URL',
+                keyEnv: 'CURSOR_PR_DETERMINATION_WEBHOOK_KEY',
+                pullNumber,
+                statusLine,
+                runUrl: run.html_url,
+              });
+            }
+
+            async function onReadyForReview() {
+              const pr = context.payload.pull_request;
+              const headRepo = pr.head && pr.head.repo && pr.head.repo.full_name;
+              if (headRepo && headRepo !== `${owner}/${repo}`) {
+                core.info(`Skipping fork PR from ${headRepo}`);
+                return;
+              }
+              if (pr.draft) {
+                core.info(`Skipping draft PR #${pr.number}`);
+                return;
+              }
+              if (pr.state !== 'open') {
+                core.info(`Skipping ${pr.state} PR #${pr.number}`);
+                return;
+              }
+
+              const sha = pr.head.sha;
+              if (await diffReviewOnHead(pr.number, sha)) {
+                core.info(`Diff review already on ${sha} for #${pr.number}; not waking the review`);
+              } else {
+                await notifyCursorWebhook({
+                  label: 'PR review',
+                  urlEnv: 'CURSOR_PR_REVIEW_WEBHOOK_URL',
+                  keyEnv: 'CURSOR_PR_REVIEW_WEBHOOK_KEY',
+                  pullNumber: pr.number,
+                  statusLine: `Marked ready for review on ${sha}`,
+                });
+              }
+
+              const found = await latestCiRun(sha);
+              if (
+                !found ||
+                found.status !== 'completed' ||
+                !['success', 'failure'].includes(found.conclusion)
+              ) {
+                core.info(`#${pr.number} has no terminal ${ciName} run on ${sha}; the workflow_run path will ping`);
+                return;
+              }
+
+              await finish({ pullNumber: pr.number, run: found });
+            }
+
+            async function onDiffReview() {
+              const review = context.payload.review;
+              const pr = context.payload.pull_request;
+              const headRepo = pr.head && pr.head.repo && pr.head.repo.full_name;
+              if (headRepo && headRepo !== `${owner}/${repo}`) {
+                core.info(`Skipping fork PR from ${headRepo}`);
+                return;
+              }
+              if (!isDiffReview(review)) {
+                core.info(`Review ${review && review.id} on #${pr.number} is not a diff review`);
+                return;
+              }
+              const sha = reviewedSha(review);
+
+              // A second summary for this SHA cancels this run while it waits.
+              await new Promise((resolve) => setTimeout(resolve, 60 * 1000));
+
+              const { data: current } = await github.rest.pulls.get({
+                owner,
+                repo,
+                pull_number: pr.number,
+              });
+              if (current.draft) {
+                core.info(`Skipping draft PR #${pr.number}`);
+                return;
+              }
+              if (current.state !== 'open') {
+                core.info(`Skipping ${current.state} PR #${pr.number}`);
+                return;
+              }
+              if (current.head.sha !== sha) {
+                core.info(`Skipping diff review of ${sha} on #${pr.number}; HEAD is ${current.head.sha}`);
+                return;
+              }
+
+              const ciRun = await latestCiRun(sha);
+              if (!ciFinal(ciRun)) {
+                core.info(`${ciName} is not final for #${pr.number} @ ${sha}; the workflow_run path will wake determination`);
+                return;
+              }
+
+              await notifyCursorWebhook({
+                label: 'PR determination',
+                urlEnv: 'CURSOR_PR_DETERMINATION_WEBHOOK_URL',
+                keyEnv: 'CURSOR_PR_DETERMINATION_WEBHOOK_KEY',
+                pullNumber: pr.number,
+                statusLine: `Diff review posted on ${sha}; ${ciName} ${ciRun.conclusion}`,
+                runUrl: ciRun.html_url,
+              });
+            }
+
+            async function onWorkflowRun() {
+              const run = context.payload.workflow_run;
+              const sha = run.head_sha;
+              const headRepo = run.head_repository && run.head_repository.full_name;
+              if (headRepo && headRepo !== `${owner}/${repo}`) {
+                core.info(`Skipping fork PR from ${headRepo}`);
+                return;
+              }
+
+              async function resolvePullNumber() {
+                const fromPayload = (run.pull_requests || [])
+                  .map((pr) => pr.number)
+                  .filter(Boolean);
+                if (fromPayload.length === 1) {
+                  return fromPayload[0];
+                }
+
+                const head = `${owner}:${run.head_branch}`;
+                const { data: byHead } = await github.rest.pulls.list({
                   owner,
                   repo,
-                  run_id: run.id,
+                  state: 'open',
+                  head,
+                  per_page: 5,
                 });
-                core.info(`Requested one-shot rerun of failed jobs for run ${run.id} on ${sha}`);
-              } catch (error) {
-                const message = error && error.message ? error.message : String(error);
-                core.warning(
-                  `reRunWorkflowFailedJobs failed for run ${run.id}: ${message.slice(0, 500)}; falling through to triage and determination`,
-                );
-                shouldRetry = false;
+                if (byHead.length === 1) {
+                  return byHead[0].number;
+                }
+
+                const { data: byCommit } = await github.rest.repos.listPullRequestsAssociatedWithCommit({
+                  owner,
+                  repo,
+                  commit_sha: sha,
+                });
+                const open = byCommit.filter((pr) => pr.state === 'open' && !pr.draft);
+                if (open.length === 1) {
+                  return open[0].number;
+                }
+
+                const detail =
+                  `payload=${fromPayload.join(',') || 'none'}, ` +
+                  `head=${byHead.map((pr) => pr.number).join(',') || 'none'}, ` +
+                  `commit=${byCommit.map((pr) => pr.number).join(',') || 'none'}`;
+
+                if (fromPayload.length === 0 && byHead.length === 0 && open.length === 0) {
+                  core.info(`No open PR for ${head} @ ${sha} (${detail}); skipping`);
+                  return null;
+                }
+
+                throw new Error(`Could not uniquely resolve a PR for ${head} @ ${sha} (${detail})`);
               }
-            }
 
-            const comments = await github.paginate(github.rest.issues.listComments, {
-              owner,
-              repo,
-              issue_number: pull_number,
-              per_page: 100,
-            });
-            for (const comment of comments) {
-              if (
-                comment.user &&
-                comment.user.login === 'github-actions[bot]' &&
-                typeof comment.body === 'string' &&
-                comment.body.includes(marker)
-              ) {
-                await github.rest.issues.deleteComment({ owner, repo, comment_id: comment.id });
+              const pull_number = await resolvePullNumber();
+              if (!pull_number) {
+                return;
               }
+
+              const { data: pr } = await github.rest.pulls.get({ owner, repo, pull_number });
+              if (pr.draft) {
+                core.info(`Skipping draft PR #${pull_number}`);
+                return;
+              }
+              if (pr.state !== 'open') {
+                core.info(`Skipping ${pr.state} PR #${pull_number}`);
+                return;
+              }
+              if (pr.head.sha !== sha) {
+                core.info(`Skipping stale CI run ${sha} on #${pull_number}; HEAD is ${pr.head.sha}`);
+                return;
+              }
+
+              await finish({ pullNumber: pull_number, run });
             }
 
-            const headline = shouldRetry
-              ? `${marker}: ${ciName} failed on \`${sha}\` (attempt ${runAttempt}); retrying failed jobs once.`
-              : `${marker}: ${ciName} finished (\`${conclusion}\`) on \`${sha}\` (attempt ${runAttempt}).`;
-            await github.rest.issues.createComment({
-              owner,
-              repo,
-              issue_number: pull_number,
-              body: [`<!-- ${marker} -->`, headline, run.html_url].join('\n'),
-            });
-
-            if (shouldRetry) {
-              return;
+            if (context.eventName === 'pull_request') {
+              await onReadyForReview();
+            } else if (context.eventName === 'pull_request_review') {
+              await onDiffReview();
+            } else {
+              await onWorkflowRun();
             }
-
-            await notifyCursorWebhook({
-              label: 'CQ triage',
-              urlEnv: 'CURSOR_CQ_TRIAGE_WEBHOOK_URL',
-              keyEnv: 'CURSOR_CQ_TRIAGE_WEBHOOK_KEY',
-              pullNumber: pull_number,
-            });
-            await notifyCursorWebhook({
-              label: 'PR determination',
-              urlEnv: 'CURSOR_PR_DETERMINATION_WEBHOOK_URL',
-              keyEnv: 'CURSOR_PR_DETERMINATION_WEBHOOK_KEY',
-              pullNumber: pull_number,
-            });
             if (webhookFailures.length) {
               core.setFailed(webhookFailures.join('\n'));
             }
