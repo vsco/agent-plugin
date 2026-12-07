@@ -2,6 +2,8 @@
 
 Connects Claude, ChatGPT, and other agent-plugin compatible clients to your VSCO account (initially VSCO Workspace). Requires a VSCO One subscription. You sign in with your VSCO account the first time the client connects.
 
+Install from the [Claude directory](https://claude.ai/customize/plugins/id/923764f4-707c-4411-b3fc-bd929dd2db40%40anthropic-plugin-directory?via=directory) or the [ChatGPT plugin listing](https://chatgpt.com/plugins/plugin_asdk_app_6b04944bedd081918a865252dbf6db39). For manual downloads, see [GitHub Releases](https://github.com/vsco/agent-plugin/releases).
+
 ## What it can do
 
 - **Read:** show a daily dashboard of tasks, bookings, invoices, and unread client email, look up jobs, leads, contacts, calendar events, invoices, payments, and other Workspace records, and turn a completed job's emails, tasks, and events into a shareable client journey report.
@@ -44,3 +46,5 @@ ChatGPT takes the root package as a zip uploaded in the OpenAI developer portal.
 | `claude/skills/`, `claude/.claude-plugin/icon.png`, `claude/LICENSE` | Copies for the Claude plugin. Edit the root files, then run `.github/sync-claude.sh`. |
 
 The `version` in `plugin.json` and `claude/.claude-plugin/plugin.json` must match. CI fails if the copies drift or the versions differ.
+
+To publish the ZIPs on GitHub Releases, push a `v<version>` tag for the matching manifests (for example, `v0.5.4`). The release workflow attaches separate Claude and ChatGPT ZIPs. Directory submissions are separate.
