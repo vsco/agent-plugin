@@ -31,7 +31,7 @@ VSCO Agent Plugin Limited Use License, see [LICENSE](LICENSE).
 
 The repository root is the Agent Plugins package. The Claude plugin lives in `claude/` because the Claude directory refuses plugins that ship `mcp.json`, which Agent Plugins requires at its root. Submit `claude/` to the Claude directory.
 
-ChatGPT takes the root package as a zip uploaded in the OpenAI developer portal. Run `.github/build-chatgpt.sh` to write it to `dist/`, or download the `vsco-chatgpt` artifact from the latest ChatGPT plugin zip run on `main`. Its listing text, review test cases, and release notes live under `extensions.com.openai` in `plugin.json`.
+ChatGPT takes the root package as a zip uploaded in the OpenAI developer portal, with its files inside one `vsco-chatgpt-<version>/` folder. Run `.github/build-chatgpt.sh` to write it to `dist/`, or download the `vsco-chatgpt-<version>.zip` artifact from the latest ChatGPT plugin zip run on `main` and upload it as is. Its listing text, review test cases, and release notes live under `extensions.com.openai` in `plugin.json`.
 
 | Path | Purpose |
 | --- | --- |
