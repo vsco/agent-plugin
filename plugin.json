@@ -1,7 +1,7 @@
 {
     "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
     "name": "vsco",
-    "version": "0.5.4",
+    "version": "0.5.5",
     "description": "Connect your existing VSCO account. Requires a VSCO account with VSCO One.",
     "author": { "name": "Visual Supply Company" },
     "homepage": "https://www.vsco.co/",
@@ -11,7 +11,7 @@
             "interface": {
                 "displayName": "VSCO",
                 "shortDescription": "Connect your VSCO account",
-                "longDescription": "Connect your VSCO account to see a daily dashboard of tasks, bookings, invoices, and unread client email; check open leads and invoices; and look up jobs, contacts, and calendar events. It can also turn a completed job into a shareable client journey report. When you ask, it can also make supported changes, such as adding a contact. What you can see and change follows your VSCO account permissions. Requires a VSCO account with VSCO One.",
+                "longDescription": "Connect your VSCO account to see a daily dashboard of tasks, bookings, invoices, and unread client email; check open leads and invoices; and look up jobs, contacts, and calendar events. It can also turn a completed job into a shareable client journey report and find client praise in your email for a private testimonial page. When you ask, it can also make supported changes, such as adding a contact. What you can see and change follows your VSCO account permissions. Requires a VSCO account with VSCO One.",
                 "developerName": "Visual Supply Company",
                 "category": "Productivity",
                 "capabilities": ["Read", "Write"],
@@ -75,7 +75,7 @@
                 }
             },
             "publication": {
-                "release_notes": "Added a client journey report that maps a completed job into a shareable visual, and clarified what the plugin can read, change, and delete, and how it uses your data."
+                "release_notes": "Added a testimonial finder that pulls real client praise, word for word, from your VSCO Workspace email into a private page you can copy quotes from."
             }
         }
     }
