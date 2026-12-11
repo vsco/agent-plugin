@@ -10,6 +10,7 @@ for file in "${files[@]}"; do
 done
 
 mkdir -p dist
-zip="dist/vsco-chatgpt-$version.zip"
-git archive --format=zip -o "$zip" HEAD "${files[@]}"
+name="vsco-chatgpt-$version"
+zip="dist/$name.zip"
+git archive --format=zip --prefix="$name/" -o "$zip" HEAD "${files[@]}"
 echo "Wrote $zip"
