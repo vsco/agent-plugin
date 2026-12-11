@@ -20,7 +20,7 @@ Ask once: "Where will these testimonials go? (website, social posts, sales email
 
 ## Step 2: Pick the scope
 
-Default scope is incoming mail on completed and fulfillment jobs, newest first. Offer to narrow by job type (use the account's own Job Types list, never a hardcoded list) or by date range if they only want recent praise. If they give a list of already-used or dismissed quotes from an earlier scan, load it now and skip anything that matches.
+Default scope is incoming mail on completed and fulfillment jobs, newest first. Offer to narrow by job type (use the account's own Job Types list, never a hardcoded list) or by date range if they only want recent praise. The mail list cannot filter by either, so stop paging once a row's `when` is older than the start date, and check job type only for the candidates you keep. If they give a list of already-used or dismissed quotes from an earlier scan, load it now and skip anything that matches.
 
 ## Step 3: Scan the inbox
 
