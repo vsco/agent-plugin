@@ -1,8 +1,8 @@
 {
     "name": "vsco",
     "displayName": "VSCO",
-    "version": "0.5.4",
-    "description": "Connect Claude to your VSCO account to view and manage jobs, leads, contacts, calendar events, and invoices, or map a completed job's client journey into a shareable report. When you ask, it can create and update records, and delete them after you confirm. Access is limited to your VSCO account's permissions. Requires a VSCO One subscription.",
+    "version": "0.5.5",
+    "description": "Connect Claude to your VSCO account to view and manage jobs, leads, contacts, calendar events, and invoices, map a completed job's client journey into a shareable report, or find client testimonials in your email. When you ask, it can create and update records, and delete them after you confirm. Access is limited to your VSCO account's permissions. Requires a VSCO One subscription.",
     "author": { "name": "Visual Supply Company", "url": "https://vsco.co" },
     "homepage": "https://vsco.co",
     "repository": "https://github.com/vsco/agent-plugin",

@@ -6,7 +6,7 @@ Install from the [Claude directory](https://claude.ai/customize/plugins/id/92376
 
 ## What it can do
 
-- **Read:** show a daily dashboard of tasks, bookings, invoices, and unread client email, look up jobs, leads, contacts, calendar events, invoices, payments, and other Workspace records, and turn a completed job's emails, tasks, and events into a shareable client journey report.
+- **Read:** show a daily dashboard of tasks, bookings, invoices, and unread client email, look up jobs, leads, contacts, calendar events, invoices, payments, and other Workspace records, turn a completed job's emails, tasks, and events into a shareable client journey report, and find client praise in your email for a private testimonial page.
 - **Create and update:** when you ask, add or change records, such as adding a contact or moving a lead to a new stage.
 - **Delete:** when you ask, permanently delete records. You are asked to confirm first, and nothing is deleted if you decline.
 
