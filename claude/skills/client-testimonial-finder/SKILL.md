@@ -1,6 +1,6 @@
 ---
-name: "client-testimonial-finder"
-description: "Find real client praise hidden in a photographer's VSCO Workspace inbox and turn it into a branded, private testimonial page with copy buttons and a dismiss tracker."
+name: client-testimonial-finder
+description: Find real client praise hidden in a photographer's VSCO Workspace inbox and turn it into a branded, private testimonial page with copy buttons and a dismiss tracker. Use when asked to find, collect, or pull client testimonials, reviews, or praise from VSCO email.
 ---
 
 # Client Testimonial Finder
@@ -26,10 +26,10 @@ Default scope is incoming mail on completed and fulfillment jobs, newest first. 
 
 Use `execute` (read-only) with `workspace.listResourceMailMessage`. Keep each call small, because large scans get throttled and time out.
 
-- Filter `kind: "Incoming"` and the job stage, `pageSize: 100`, `sortBy: "when desc"`.
+- Put the filters under `query`: `kind: "Incoming"`, `jobStage` (for example `["completed", "fulfillment"]`), `pageSize: 100`, `sortBy: "when desc"`.
 - Run about 30 to 45 pages per `execute` call, concurrency of 5 or lower, with retry and backoff. State does not persist between calls, so return compact results from each chunk and keep your own running list.
 - List rows only carry a short `snippet`. Score the snippets first with a praise pattern (love, loved, amazing, stunning, gorgeous, beautiful, incredible, obsessed, blown away, perfect, grateful, thank you for capturing, highly recommend, pleasure to work with, worth every penny).
-- For the top candidates in each chunk (cap around 45 to 70), fetch the full message with `getResourceMailMessage({id})` and read `bodyText`. Cut quoted replies and signatures before scoring again.
+- For the top candidates in each chunk (cap around 45 to 70), fetch the full message with `workspace.getResourceMailMessage({ id })` and read `bodyText`. Cut quoted replies and signatures before scoring again.
 - Pull the praise sentences out of the body. Keep the exact wording.
 
 Skip these senders and messages:
@@ -72,7 +72,7 @@ Rules for any palette:
 
 ## Step 6: Build the page
 
-Build one self-contained HTML page and publish it as a private artifact. Check which artifact types are available first. A hand-built HTML page is right here because it needs buttons and saved state.
+Build one self-contained HTML page and publish it as a private artifact. Check which artifact types are available first. A hand-built HTML page is right here because it needs buttons and saved state. If the client cannot publish artifacts, give the page as a single HTML file the photographer can open in a browser.
 
 Page contents:
 1. Small business name header, a title like "Client testimonials from my inbox", and a one-line intro that says these are real, word for word, and where they can be used.
@@ -96,7 +96,7 @@ Make the page fluid, one column on phones, with visible focus outlines and reduc
 Give the link, then say in a few lines:
 - How many quotes you found, and the best two or three themes.
 - To ask the client before posting, because these were private emails. Never alter the wording.
-- That names are first name plus last initial and the sender may not be the bride, so double check.
+- That names are first name plus last initial and the sender may not be the client, so double check.
 - What you could not scan or verify.
 - That dismissals live in their browser, so for the next scan they can paste the copied dismissed list and you will skip those quotes.
 
